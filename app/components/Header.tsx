@@ -1,12 +1,13 @@
-import {Suspense} from 'react';
-import {Await, NavLink, useAsyncValue} from 'react-router';
+import { Suspense } from 'react';
+import { Await, NavLink, useAsyncValue } from 'react-router';
 import {
   type CartViewPayload,
   useAnalytics,
   useOptimisticCart,
 } from '@shopify/hydrogen';
-import type {HeaderQuery, CartApiQueryFragment} from 'storefrontapi.generated';
-import {useAside} from '~/components/Aside';
+import type { HeaderQuery, CartApiQueryFragment } from 'storefrontapi.generated';
+import { useAside } from '~/components/Aside';
+import { MagnifyingGlass, ShoppingBag } from 'phosphor-react';
 
 interface HeaderProps {
   header: HeaderQuery;
@@ -23,18 +24,30 @@ export function Header({
   cart,
   publicStoreDomain,
 }: HeaderProps) {
-  const {shop, menu} = header;
+  const { shop, menu } = header;
   return (
-    <header className="header">
-      <NavLink prefetch="intent" to="/" style={activeLinkStyle} end>
-        <strong>{shop.name}</strong>
+    <header className="relative px-4 py-3 flex items-center justify-between shadow-sm bg-white">
+      <NavLink
+        to="/"
+        end
+        className="inline-block bg-[#1465C0]  text-white rounded-r-[20px] leading-tight pl-24 py-3 pr-2"
+      >
+        <p className="block font-bold text-[32px] text-right pr-[20px]">
+          {shop?.name?.split(" ")[0] || "Medellin"}
+        </p>
+        <p className="block italic text-[32px] text-right">
+          {shop?.name?.split(" ")[1] || "Dispensary"}
+        </p>
       </NavLink>
-      <HeaderMenu
-        menu={menu}
-        viewport="desktop"
-        primaryDomainUrl={header.shop.primaryDomain.url}
-        publicStoreDomain={publicStoreDomain}
-      />
+
+      <div className="absolute left-1/2 transform -translate-x-1/2">
+        <HeaderMenu
+          menu={menu}
+          viewport="desktop"
+          primaryDomainUrl={header.shop.primaryDomain.url}
+          publicStoreDomain={publicStoreDomain}
+        />
+      </div>
       <HeaderCtas isLoggedIn={isLoggedIn} cart={cart} />
     </header>
   );
@@ -52,7 +65,7 @@ export function HeaderMenu({
   publicStoreDomain: HeaderProps['publicStoreDomain'];
 }) {
   const className = `header-menu-${viewport}`;
-  const {close} = useAside();
+  const { close } = useAside();
 
   return (
     <nav className={className} role="navigation">
@@ -73,20 +86,25 @@ export function HeaderMenu({
         // if the url is internal, we strip the domain
         const url =
           item.url.includes('myshopify.com') ||
-          item.url.includes(publicStoreDomain) ||
-          item.url.includes(primaryDomainUrl)
+            item.url.includes(publicStoreDomain) ||
+            item.url.includes(primaryDomainUrl)
             ? new URL(item.url).pathname
             : item.url;
         return (
           <NavLink
-            className="header-menu-item"
+            to={url}
             end
             key={item.id}
             onClick={close}
             prefetch="intent"
-            style={activeLinkStyle}
-            to={url}
+            className={({ isActive }) =>
+              `header-menu-item relative px-2 py-1 transition-all duration-300 ${isActive
+                ? 'text-[#4CAF50] after:absolute after:bottom-0 after:left-0 after:w-full after:h-[2px] after:bg-[#4CAF50] after:transition-all after:duration-300'
+                : 'text-black after:absolute after:bottom-0 after:left-0 after:w-0 after:h-[2px] after:bg-transparent'
+              }`
+            }
           >
+
             {item.title}
           </NavLink>
         );
@@ -102,21 +120,22 @@ function HeaderCtas({
   return (
     <nav className="header-ctas" role="navigation">
       <HeaderMenuMobileToggle />
-      <NavLink prefetch="intent" to="/account" style={activeLinkStyle}>
+      {/* <NavLink prefetch="intent" to="/account" style={activeLinkStyle}>
         <Suspense fallback="Sign in">
           <Await resolve={isLoggedIn} errorElement="Sign in">
             {(isLoggedIn) => (isLoggedIn ? 'Account' : 'Sign in')}
           </Await>
         </Suspense>
-      </NavLink>
+      </NavLink> */}
       <SearchToggle />
       <CartToggle cart={cart} />
+      <UploadPrescriptionButton />
     </nav>
   );
 }
 
 function HeaderMenuMobileToggle() {
-  const {open} = useAside();
+  const { open } = useAside();
   return (
     <button
       className="header-menu-mobile-toggle reset"
@@ -128,21 +147,22 @@ function HeaderMenuMobileToggle() {
 }
 
 function SearchToggle() {
-  const {open} = useAside();
+  const { open } = useAside();
   return (
-    <button className="reset" onClick={() => open('search')}>
-      Search
+    <button className="p-[10px] rounded-[50%] bg-gray-100 cursor-pointer" onClick={() => open('search')}>
+      <MagnifyingGlass size={20} weight="bold" />
     </button>
   );
 }
 
-function CartBadge({count}: {count: number | null}) {
-  const {open} = useAside();
-  const {publish, shop, cart, prevCart} = useAnalytics();
+function CartBadge({ count }: { count: number | null }) {
+  const { open } = useAside();
+  const { publish, shop, cart, prevCart } = useAnalytics();
 
   return (
-    <a
+     <a
       href="/cart"
+      className="relative inline-block p-2 rounded-full bg-gray-100"
       onClick={(e) => {
         e.preventDefault();
         open('cart');
@@ -154,12 +174,18 @@ function CartBadge({count}: {count: number | null}) {
         } as CartViewPayload);
       }}
     >
-      Cart {count === null ? <span>&nbsp;</span> : count}
+      <ShoppingBag size={24} />
+
+      {count !== null &&  (
+        <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs w-5 h-5 flex items-center justify-center rounded-full">
+          {count}
+        </span>
+      )}
     </a>
   );
 }
 
-function CartToggle({cart}: Pick<HeaderProps, 'cart'>) {
+function CartToggle({ cart }: Pick<HeaderProps, 'cart'>) {
   return (
     <Suspense fallback={<CartBadge count={null} />}>
       <Await resolve={cart}>
@@ -172,8 +198,22 @@ function CartToggle({cart}: Pick<HeaderProps, 'cart'>) {
 function CartBanner() {
   const originalCart = useAsyncValue() as CartApiQueryFragment | null;
   const cart = useOptimisticCart(originalCart);
-  return <CartBadge count={cart?.totalQuantity ?? 0} />;
+  return <CartBadge  count={cart?.totalQuantity ?? 0} />;
 }
+
+export function UploadPrescriptionButton() {
+  const { open } = useAside(); // optional, if you want to open a drawer
+
+  return (
+    <button
+      onClick={() => open('upload')} // or navigate to a page if needed
+      className="bg-[#4CAF50] text-white px-[20px] py-[15px] rounded-md hover:bg-[#45a049] transition-all text-[18px] font-bold cursor-pointer"
+    >
+      Upload Prescription
+    </button>
+  );
+}
+
 
 const FALLBACK_HEADER_MENU = {
   id: 'gid://shopify/Menu/199655587896',
@@ -214,7 +254,9 @@ const FALLBACK_HEADER_MENU = {
       url: '/pages/about',
       items: [],
     },
+
   ],
+
 };
 
 function activeLinkStyle({

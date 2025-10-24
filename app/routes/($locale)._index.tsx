@@ -7,6 +7,16 @@ import type {
   RecommendedProductsQuery,
 } from 'storefrontapi.generated';
 import {ProductItem} from '~/components/ProductItem';
+import {Banner} from '~/components/Banner';
+
+import { OUR_MEDICAL_COLLECTIONS_QUERY } from '~/graphql/OurMedicalCollections';
+import { MedicalCollections } from '~/components/MedicalCollections';
+
+import { GET_STARTED_COLLECTIONS_QUERY } from '~/graphql/GetStartedCollections';
+import { GetStarted } from '~/components/GetStarted';
+
+import { CANNABIS_QUERY } from '~/graphql/CannabisCollections'; 
+import { Cannabis } from '~/components/Cannabis';
 
 export const meta: Route.MetaFunction = () => {
   return [{title: 'Hydrogen | Home'}];
@@ -27,13 +37,18 @@ export async function loader(args: Route.LoaderArgs) {
  * needed to render the page. If it's unavailable, the whole page should 400 or 500 error.
  */
 async function loadCriticalData({context}: Route.LoaderArgs) {
-  const [{collections}] = await Promise.all([
+  const [{collections}, {metaobject: bannerData}] = await Promise.all([
     context.storefront.query(FEATURED_COLLECTION_QUERY),
-    // Add other queries here, so that they are loaded in parallel
+    context.storefront.query(BANNER_METAOBJECT_QUERY, {
+      variables: {
+        handle: 'trusted-medical-cannabis-care-in-medellin',
+      },
+    }),
   ]);
 
   return {
     featuredCollection: collections.nodes[0],
+    bannerData,
   };
 }
 
@@ -50,9 +65,30 @@ function loadDeferredData({context}: Route.LoaderArgs) {
       console.error(error);
       return null;
     });
+    const medicalCollections = context.storefront
+    .query(OUR_MEDICAL_COLLECTIONS_QUERY)
+    .catch((error: Error) => {
+      console.error(error);
+      return null;
+    });
+    const getStartedCollections = context.storefront
+    .query(GET_STARTED_COLLECTIONS_QUERY)
+    .catch((error: Error) => {
+      console.error(error);
+      return null;
+    });
+    const cannabisCollections = context.storefront
+    .query(CANNABIS_QUERY)
+    .catch((error: Error) => {
+      console.error(error);
+      return null;
+    });
 
   return {
     recommendedProducts,
+    medicalCollections,
+    getStartedCollections,
+    cannabisCollections,
   };
 }
 
@@ -60,7 +96,10 @@ export default function Homepage() {
   const data = useLoaderData<typeof loader>();
   return (
     <div className="home">
-      <FeaturedCollection collection={data.featuredCollection} />
+      <Banner metaobject={data.bannerData} />
+      <MedicalCollections collections={data.medicalCollections} />
+      <GetStarted collections={data.getStartedCollections} />
+      <Cannabis collections={data.cannabisCollections } />
       <RecommendedProducts products={data.recommendedProducts} />
     </div>
   );
@@ -113,6 +152,27 @@ function RecommendedProducts({
     </div>
   );
 }
+
+const BANNER_METAOBJECT_QUERY = `#graphql
+  query BannerMetaobject($handle: String!) {
+    metaobject(handle: {type: "banner", handle: $handle}) {
+      fields {
+        key
+        value
+        reference {
+          ... on MediaImage {
+            image {
+              url
+              altText
+              width
+              height
+            }
+          }
+        }
+      }
+    }
+  }
+` as const;
 
 const FEATURED_COLLECTION_QUERY = `#graphql
   fragment FeaturedCollection on Collection {
