@@ -13,10 +13,8 @@ export default defineConfig({
     reactRouter(),
     tsconfigPaths(),
   ],
-  build: {
-    // Allow a strict Content-Security-Policy
-    // withtout inlining assets as base64:
-    assetsInlineLimit: 0,
+   build: {
+    outDir: 'build',
   },
   ssr: {
     optimizeDeps: {
